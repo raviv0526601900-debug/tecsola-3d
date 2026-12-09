@@ -68,30 +68,34 @@ function overlap(a, b) {
  * בדיוק מה ש-detectWalls מחפש כדי לגזור עובי קיר מזוג קווים מקבילים.
  */
 function bands(lines, minLen, gap, size, cross, covered, horizontal) {
-  const open = [];
+  let open = [];
   const done = [];
   for (let i = 0; i < cross; i++) {
     const rs = runs((j) => lines(i, j), size, minLen, gap);
-    const used = new Set();
+    const next = [];
+    const used = new Uint8Array(rs.length);
+    // כל פס פתוח ממשיך לכל היותר לריצה אחת בשורה הבאה; פס שלא המשיך נסגר מיד,
+    // כך ש-open נשאר קטן גם בתמונה רועשת
     for (const band of open) {
-      if (band.closed) continue;
       let hit = -1;
       for (let k = 0; k < rs.length; k++) {
-        if (used.has(k)) continue;
+        if (used[k]) continue;
         if (overlap(band.run, rs[k]) >= 0.7) { hit = k; break; }
       }
-      if (hit < 0) { band.closed = true; done.push(band); continue; }
-      used.add(hit);
+      if (hit < 0) { done.push(band); continue; }
+      used[hit] = 1;
       band.run = rs[hit];
       band.end = i;
       band.runs.push([i, rs[hit]]);
+      next.push(band);
     }
     for (let k = 0; k < rs.length; k++) {
-      if (used.has(k)) continue;
-      open.push({ start: i, end: i, run: rs[k], runs: [[i, rs[k]]], closed: false });
+      if (used[k]) continue;
+      next.push({ start: i, end: i, run: rs[k], runs: [[i, rs[k]]] });
     }
+    open = next;
   }
-  for (const band of open) if (!band.closed) done.push(band);
+  done.push(...open);
 
   const segs = [];
   for (const band of done) {

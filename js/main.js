@@ -406,6 +406,8 @@ $('#fileInput').onchange = (e) => e.target.files[0] && readFile(e.target.files[0
 async function readFile(file, src = null) {
   const info = $('#importInfo');
   const say = (t) => { info.innerHTML = `<p><span class="spinner"></span> ${esc(t)}</p>`; };
+  if (/\.pdf$/i.test(file.name)) return readPdfFile(file, src, say);
+  $('#impPages').hidden = true; $('#impScale').hidden = true;
   try {
     const { readCad, WALL_LAYER_RE } = await import('./importer.js');
     const res = await readCad(file, say);
@@ -430,6 +432,87 @@ async function readFile(file, src = null) {
     info.innerHTML = `<p class="danger">${esc(err.message || 'הייבוא נכשל')}</p>`;
   }
 }
+
+// ------------------------------------------------------------------ ייבוא PDF
+// הקובץ נקרא בדפדפן ומוחזר במבנה הזהה ל-readCad, ולכן מכאן והלאה זה אותו מסלול.
+let pdfState = null;
+async function readPdfFile(file, src, say) {
+  const info = $('#importInfo');
+  try {
+    const { pdfPages } = await import('./pdfimport.js');
+    say('פותח את התכנית…');
+    const pages = await pdfPages(file, say);
+    pdfState = { file, src, pages, page: 1, unit: null };
+    renderPagePicker();
+    await loadPdfPage();
+  } catch (err) {
+    console.error(err);
+    info.innerHTML = `<p class="danger">${esc(err.message || 'הייבוא נכשל')}</p>`;
+  }
+}
+
+function renderPagePicker() {
+  const box = $('#impPages');
+  const { pages, page } = pdfState;
+  if (pages.length < 2) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<div class="p-sec">עמוד לייבוא</div><div class="pg-grid">${pages.map((p) => `
+    <button type="button" class="pg${p.index === page ? ' on' : ''}" data-pg="${p.index}">
+      <img src="${p.thumb}" alt=""><span>${p.index}${p.hasVector ? '' : ' · סרוק'}</span></button>`).join('')}</div>`;
+  box.querySelectorAll('.pg').forEach((b) => {
+    b.onclick = () => { pdfState.page = +b.dataset.pg; pdfState.unit = null; renderPagePicker(); loadPdfPage(); };
+  });
+}
+
+async function loadPdfPage() {
+  const info = $('#importInfo');
+  const say = (t) => { info.innerHTML = `<p><span class="spinner"></span> ${esc(t)}</p>`; };
+  try {
+    const { readPdf } = await import('./pdfimport.js');
+    const { WALL_LAYER_RE } = await import('./importer.js');
+    const res = await readPdf(pdfState.file, { page: pdfState.page, unit: pdfState.unit, onStatus: say });
+    importRes = { res, file: pdfState.file, src: pdfState.src };
+    renderScaleBlock(res);
+
+    const layers = [...res.layers.entries()].sort((a, b) => b[1] - a[1]);
+    info.innerHTML = `<p><b>${esc(pdfState.file.name)}</b> · ${res.raw.length.toLocaleString('he-IL')} קווים · ${layers.length} שכבות · ${esc(res.version)}</p>
+      <input type="hidden" id="impUnit" value="${res.unit}">
+      <label class="row"><input type="checkbox" id="impUnder" checked> הצגת התכנית כרקע בתוכנית</label>
+      <label class="row"><input type="checkbox" id="impWalls" checked> יצירת קירות מהשכבות המסומנות</label>
+      <label class="row"><input type="checkbox" id="impReplace" ${app.scene.walls.length ? '' : 'checked'}> החלפת המודל הנוכחי (במקום הוספה)</label>
+      <div class="p-sec">שכבות לזיהוי קירות</div>
+      ${layers.map(([n, c]) => `<label class="row"><input type="checkbox" class="impLayer" value="${esc(n)}" ${layers.length <= 3 || WALL_LAYER_RE.test(n) ? 'checked' : ''}> ${esc(n)} <small>${c.toLocaleString('he-IL')}</small></label>`).join('')}`;
+    if (!$$('.impLayer:checked').length) $$('.impLayer').forEach((c) => (c.checked = true));
+    $('#btnDoImport').disabled = false;
+  } catch (err) {
+    console.error(err);
+    $('#impScale').hidden = true;
+    info.innerHTML = `<p class="danger">${esc(err.message || 'הייבוא נכשל')}</p>`;
+    $('#btnDoImport').disabled = true;
+  }
+}
+
+const SCALE_SOURCE = { scaleText: 'זוהה מכתובית קנה המידה', dimensions: 'חושב מהמידות בתכנית', manual: 'כיול ידני', guess: 'לא זוהה — מומלץ לכייל' };
+
+function renderScaleBlock(res) {
+  const box = $('#impScale');
+  box.hidden = false;
+  box.innerHTML = `<div class="p-sec">קנה מידה</div>
+    <div class="scale-row">
+      <b>${esc(res.scaleLabel || '')}</b>
+      <span class="muted">${esc(SCALE_SOURCE[res.scaleSource] || '')}</span>
+      <span class="muted">התכנית יוצאת ${res.widthM} × ${res.heightM} מ'</span>
+      <button type="button" class="tb-btn" id="impCal">כיול לפי מידה בתכנית</button>
+    </div>
+    ${res.warn ? `<p class="danger">${esc(res.warn)}</p>` : ''}`;
+  $('#impCal').onclick = () => {
+    const cur = ((res.bounds.maxX - res.bounds.minX) * res.unit / 100).toFixed(2);
+    const m = parseFloat(prompt('מהו הרוחב האמיתי של התכנית, במטרים?\n(הערך הנוכחי מחושב כ-' + cur + ' מ\')', cur));
+    if (!m || m <= 0) return;
+    pdfState.unit = (m * 100) / (res.bounds.maxX - res.bounds.minX);
+    loadPdfPage();
+  };
+
 $('#btnDoImport').onclick = async (e) => {
   e.preventDefault();
   if (!importRes) return;
@@ -437,7 +520,7 @@ $('#btnDoImport').onclick = async (e) => {
   const unit = num($('#impUnit').value, 1);
   const segs = toPlan(importRes.res, unit);
   const chosen = new Set($$('.impLayer:checked').map((c) => c.value));
-  const sc = $('#impReplace').checked ? emptyScene(importRes.file.name.replace(/\.(dwg|dxf)$/i, ''), app.scene.niche) : app.scene;
+  const sc = $('#impReplace').checked ? emptyScene(importRes.file.name.replace(/\.(dwg|dxf|pdf)$/i, ''), app.scene.niche) : app.scene;
   if (!$('#impReplace').checked) app.undo.push(app._snap);
   if ($('#impUnder').checked) sc.underlay = { name: importRes.file.name, layers: [...importRes.res.layers.keys()], segs: segs.slice(0, 40000).map((s) => s.slice(1)) };
   let n = 0;

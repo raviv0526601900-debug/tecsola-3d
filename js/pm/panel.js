@@ -1,0 +1,276 @@
+// הפאנל עצמו: רצועת שלבים, צוות, שפות, בלוני סימון על המודל ומגירת בקשות.
+import { STAGES, blockers, canMove, canCloseStage } from './model.js';
+import { t, setLang, lang, LANGS, fmtDate } from './i18n.js';
+import { MEMBERS, PROJECT, REQUESTS, VIEWER } from './demo.js';
+import { WALL_TYPES, CATALOG_IS_ASSUMED, snapWall } from './catalog.js';
+
+const state = {
+  project: { ...PROJECT },
+  requests: REQUESTS.map((r) => ({ ...r })),
+  open: false, sel: null,
+  showOriginal: new Set(),   // בקשות שהמשתמש ביקש לראות בשפת המקור
+};
+
+/** הטקסט שהקורא רואה: תרגום לשפת הממשק, אלא אם ביקש במפורש את המקור. */
+function textOf(q) {
+  const to = lang();
+  const original = q.text?.[q.lang] || { title: q.title, body: q.body };
+  if (state.showOriginal.has(q.id) || q.lang === to) return { ...original, translated: false };
+  const t2 = q.text?.[to];
+  return t2 ? { ...t2, translated: true } : { ...original, translated: false, missing: true };
+}
+
+const el = (tag, cls, html) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html != null) n.innerHTML = html;
+  return n;
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const member = (id) => MEMBERS.find((m) => m.id === id) || { name: id, latin: id, role: 'client' };
+const initials = (m) => (m.latin || m.name).split(/\s+/).map((w) => w[0]).slice(0, 2).join('');
+
+function stageState(id) {
+  if (state.project.done.includes(id)) return 'done';
+  const first = STAGES.find((s) => !state.project.done.includes(s.id));
+  if (first && first.id === id) return blockers(state.requests, id).length ? 'blocked' : 'current';
+  return 'next';
+}
+
+// ------------------------------------------------------------------ רצועה
+function band() {
+  const b = el('header', 'tx-band');
+
+  const id = el('div', 'tx-id');
+  id.append(el('div', 'tx-mark', '<span dir="ltr">TECSOLA<sup>®</sup></span>'));
+  const pr = el('div', 'tx-project');
+  pr.append(Object.assign(el('span', 'tx-code', esc(state.project.code)), { dir: 'ltr' }), Object.assign(el('span', 'tx-name', esc(state.project.name)), { dir: 'ltr' }));
+  const meta = el('div', 'tx-meta',
+    `<span>${t('app.site')} <b>${esc(state.project.site)}</b></span>` +
+    `<span>${t('app.area')} <b>${state.project.area} m²</b></span>` +
+    `<span>${t('app.target')} <b>${fmtDate(state.project.target || PROJECT.targetAt)}</b></span>`);
+  id.append(pr, meta);
+
+  const strip = el('nav', 'tx-stages');
+  strip.setAttribute('aria-label', t('app.openPanel'));
+  STAGES.forEach((s, i) => {
+    const st = stageState(s.id);
+    const btn = el('button', 'tx-stage');
+    btn.dataset.s = st;
+    btn.type = 'button';
+    btn.innerHTML = `<span>${t('stage.' + s.id)}</span><span class="tx-loc">${t('team.' + s.country.toLowerCase())}</span>`;
+    btn.title = `${t('app.stageOf', { n: i + 1, total: STAGES.length })} · ${t('stage.' + s.id)}`;
+    btn.onclick = () => openDrawer(s.id);
+    strip.append(btn);
+  });
+
+  const right = el('div', 'tx-right');
+  const team = el('div', 'tx-team');
+  for (const loc of ['IL', 'GR', 'EAST']) {
+    const g = el('div', 'tx-group');
+    g.append(el('span', null, t('team.' + loc.toLowerCase())));
+    const faces = el('div', 'tx-faces');
+    for (const m of MEMBERS.filter((x) => x.loc === loc)) {
+      const f = el('div', 'tx-face', esc(initials(m)));
+      f.dataset.role = m.role;
+      f.title = `${m.name} — ${t('role.' + m.role)}`;
+      faces.append(f);
+    }
+    g.append(faces);
+    team.append(g);
+  }
+
+  const langs = el('div', 'tx-langs');
+  for (const [code, cfg] of Object.entries(LANGS)) {
+    const bt = el('button', null, code === 'he' ? 'עב' : code === 'el' ? 'ΕΛ' : 'EN');
+    bt.type = 'button';
+    bt.setAttribute('aria-pressed', String(code === lang()));
+    bt.title = cfg.name;
+    bt.onclick = () => { setLang(code); render(); };
+    langs.append(bt);
+  }
+
+  const blocking = state.requests.filter((r) => r.blocking && ['open', 'inProgress', 'done'].includes(r.state)).length;
+  const open = el('button', 'tx-open', `${t('cr.title')}${blocking ? ` <span class="tx-count">${blocking}</span>` : ''}`);
+  open.type = 'button';
+  open.onclick = () => openDrawer();
+
+  const who = el('div', 'tx-you');
+  who.innerHTML = `<div class="tx-face" data-role="${VIEWER.role}">${esc(initials(VIEWER))}</div>` +
+    `<div class="tx-who"><b>${esc(VIEWER.name)}</b><span>${t('role.' + VIEWER.role)} · ${esc(VIEWER.org)}</span></div>`;
+
+  right.append(team, langs, open, who);
+  b.append(id, strip, right);
+  return b;
+}
+
+// ------------------------------------------------------------- בלוני סימון
+function pins() {
+  const wrap = el('div', 'tx-pins');
+  const host = document.querySelector('.view3d, #view3d, .body') || document.body;
+  const r = host.getBoundingClientRect();
+  for (const q of state.requests) {
+    if (!q.anchor) continue;
+    const p = el('button', 'tx-pin' + (state.sel === q.id ? ' on' : ''), String(q.n));
+    p.type = 'button';
+    p.dataset.blocking = q.blocking ? '1' : '0';
+    p.dataset.state = q.state;
+    p.style.insetInlineStart = `${r.left + q.anchor[0] * r.width}px`;
+    p.style.top = `${r.top + q.anchor[1] * r.height}px`;
+    p.title = textOf(q).title;
+    p.onclick = () => { state.sel = q.id; openDrawer(q.stage); };
+    wrap.append(p);
+  }
+  return wrap;
+}
+
+// ----------------------------------------------------------------- מגירה
+function drawer() {
+  const d = el('aside', 'tx-drawer' + (state.open ? ' on' : ''));
+  d.setAttribute('role', 'complementary');
+
+  const stageId = state.stage || STAGES.find((s) => !state.project.done.includes(s.id))?.id;
+  const inStage = state.requests.filter((r) => r.stage === stageId);
+  const blk = blockers(state.requests, stageId);
+
+  const head = el('div', 'tx-dhead',
+    `<h2>${t('cr.title')} — ${t('stage.' + stageId)}</h2>` +
+    `<p>${blk.length ? t('cr.blocked', { n: blk.length }) : t('cr.none')}</p>`);
+  const x = el('button', 'tx-close', '✕');
+  x.type = 'button';
+  x.setAttribute('aria-label', t('act.cancel'));
+  x.onclick = () => { state.open = false; render(); };
+  head.append(x);
+
+  const list = el('div', 'tx-list');
+  if (!inStage.length) list.append(el('p', 'tx-empty', t('cr.noneAll')));
+  for (const q of inStage) list.append(card(q));
+
+  d.append(head, list, catalogBlock());
+  if (canCloseStage(state.project, state.requests, stageId) && !state.project.done.includes(stageId)) {
+    const foot = el('div', 'tx-cat');
+    const go = el('button', 'tx-open', t('cr.closeStage'));
+    go.type = 'button';
+    go.onclick = () => { state.project.done = [...state.project.done, stageId]; state.stage = null; render(); };
+    foot.append(go);
+    d.append(foot);
+  }
+  return d;
+}
+
+function card(q) {
+  const c = el('div', 'tx-cr' + (state.sel === q.id ? ' on' : ''));
+  c.dataset.blocking = q.blocking ? '1' : '0';
+  c.onclick = () => { state.sel = q.id; render(); };
+
+  const top = el('div', 'tx-cr-top');
+  top.append(el('span', 'tx-n', String(q.n)));
+  const st = el('span', 'tx-state', t('state.' + q.state));
+  st.dataset.v = q.state;
+  top.append(st);
+  if (q.blocking) top.append(el('span', 'tx-block', '● ' + t('cr.blocking')));
+
+  const who = member(q.author);
+  const asg = member(q.assignee);
+  const foot = el('div', 'tx-cr-foot',
+    `<span>${esc(who.name)} · ${t('role.' + who.role)}</span>` +
+    `<span>${t('cr.assignee')}: ${esc(asg.name)}</span>` +
+    `<span>${t('cr.due')} ${fmtDate(q.due)}</span>`);
+
+  const tx = textOf(q);
+  const body = el('p', null, esc(tx.body));
+  body.dir = LANGS[tx.translated ? lang() : q.lang].dir;
+  c.append(top, el('h3', null, esc(tx.title)), body, foot);
+
+  if (q.lang !== lang()) {
+    const row = el('div', 'tx-tr');
+    if (tx.translated) row.append(el('span', null, t('tr.auto', { from: t('lang.' + q.lang) })));
+    const sw = el('button', null, tx.translated ? t('tr.original') : t('tr.translated'));
+    sw.type = 'button';
+    sw.onclick = (e) => {
+      e.stopPropagation();
+      if (state.showOriginal.has(q.id)) state.showOriginal.delete(q.id); else state.showOriginal.add(q.id);
+      render();
+    };
+    row.append(sw);
+    c.append(row);
+  }
+
+  const acts = el('div', 'tx-acts');
+  const move = (to, label, cls) => {
+    if (!canMove(q.state, to)) return;
+    const b = el('button', cls, label);
+    b.type = 'button';
+    b.onclick = (e) => { e.stopPropagation(); q.state = to; render(); };
+    acts.append(b);
+  };
+  move('inProgress', t('act.start'), '');
+  move('done', t('act.markDone'), '');
+  move('approved', t('act.approve'), 'go');
+  move('rejected', t('act.reject'), 'no');
+  move('open', t('cr.reopen'), '');
+  if (acts.children.length) c.append(acts);
+  return c;
+}
+
+function catalogBlock() {
+  const box = el('div', 'tx-cat');
+  box.append(el('h3', null, t('cat.title')));
+  if (CATALOG_IS_ASSUMED) box.append(el('p', 'tx-assumed', '▲ ' + t('cat.assumed')));
+
+  // דוגמה חיה: הקירות של המודל הפתוח, מוצמדים לקטלוג
+  const walls = readWalls();
+  const rows = new Map();
+  for (const w of walls) {
+    const s = snapWall(w);
+    const r = rows.get(s.code) || { code: s.code, panels: 0, len: 0, bad: 0 };
+    r.panels += s.panels; r.len += s.length; r.bad += s.exact ? 0 : 1;
+    rows.set(s.code, r);
+  }
+  const tbl = el('table', 'tx-bom',
+    `<thead><tr><th>${t('cat.title')}</th><th>${t('cat.panels')}</th><th>m</th><th>${t('cat.exceptions')}</th></tr></thead>`);
+  const tb = el('tbody');
+  if (!rows.size) {
+    tb.innerHTML = `<tr><td colspan="4" style="color:var(--tx-dim);padding:8px 0">${WALL_TYPES.length} ${t('cat.title')}</td></tr>`;
+  }
+  for (const r of rows.values()) {
+    tb.append(el('tr', null,
+      `<td>${esc(r.code)}</td><td>${r.panels}</td><td>${(r.len / 100).toFixed(1)}</td>` +
+      `<td${r.bad ? ' style="color:var(--tx-flag)"' : ''}>${r.bad || '—'}</td>`));
+  }
+  tbl.append(tb);
+  box.append(tbl);
+  return box;
+}
+
+/** קורא את קירות המודל הפתוח בעורך, אם הוא נגיש. */
+function readWalls() {
+  const sc = (window.__app || window.app)?.scene;
+  if (!sc?.walls?.length) return [];
+  return sc.walls.map((w) => ({ a: w.a, b: w.b, t: w.t }));
+}
+
+// ------------------------------------------------------------------ רינדור
+function openDrawer(stageId) {
+  state.stage = stageId || state.stage;
+  state.open = true;
+  render();
+}
+
+let mounted = false;
+export function render() {
+  const app = document.getElementById('app') || document.body;
+  document.querySelectorAll('.tx-band, .tx-pins, .tx-drawer').forEach((n) => n.remove());
+  app.prepend(band());
+  document.body.append(pins(), drawer());
+  if (!mounted) {
+    document.body.classList.add('tx-on');
+    addEventListener('resize', () => render());
+    mounted = true;
+  }
+}
+
+export function mount() {
+  setLang('he');
+  render();
+}

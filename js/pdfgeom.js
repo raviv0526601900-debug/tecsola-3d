@@ -53,42 +53,75 @@ function rgbHex(args = []) {
 
 // בניית קטעים מנתיב יחיד (קריאת constructPath אחת): עוברת על תת-הפעולות (subOps)
 // וצורכת מהמערך השטוח (coords) את מספר הארגומנטים המתאים לכל תת-פעולה.
+// DrawOPS של pdf.js 6: המסלול מגיע כרצף שטוח [פקודה, קואורדינטות…] ולא כשני מערכים נפרדים.
+const DRAW = { 0: 'moveTo', 1: 'lineTo', 2: 'curveTo', 3: 'closePath' };
+const ARGC = { moveTo: 2, lineTo: 2, curveTo: 6, closePath: 0, rectangle: 4 };
+
+/** מפרק את ארגומנטי constructPath לרצף אחיד של { op, args } בלי תלות בגרסה. */
+function pathSteps(args, OPS) {
+  // pdf.js 6: [paintOp, [path, …], minMax] — path = [cmd, x, y, cmd, x, y, …]
+  if (typeof args[0] === 'number' && Array.isArray(args[1])) {
+    const steps = [];
+    for (const path of args[1]) {
+      const f = Array.from(path || []);
+      let i = 0;
+      while (i < f.length) {
+        const name = DRAW[f[i]];
+        if (!name) break;
+        const n = ARGC[name];
+        steps.push({ name, args: f.slice(i + 1, i + 1 + n) });
+        i += 1 + n;
+      }
+    }
+    return steps;
+  }
+  // המבנה הישן: [subOps, coords]
+  const names = { moveTo: 'moveTo', lineTo: 'lineTo', curveTo: 'curveTo', closePath: 'closePath', rectangle: 'rectangle' };
+  const coords = Array.from(args[1] || []);
+  const steps = [];
+  let i = 0;
+  for (const op of args[0] || []) {
+    const name = Object.keys(names).find((k) => OPS[k] !== undefined && OPS[k] === op);
+    if (!name) continue;
+    const n = ARGC[name];
+    steps.push({ name, args: coords.slice(i, i + n) });
+    i += n;
+  }
+  return steps;
+}
+
 function buildPath(args, ctm, OPS, minLen) {
-  const [subOps, coordsRaw] = args;
-  const coords = Array.from(coordsRaw || []);
-  const has = (name) => OPS[name] !== undefined;
-  const is = (op, name) => has(name) && op === OPS[name];
+  const steps = pathSteps(args, OPS);
   const tf = (p) => applyMatrix(ctm, p);
   const out = [];
-  let idx = 0, cur = null, subStart = null;
-  const take = (n) => { const a = coords.slice(idx, idx + n); idx += n; return a; };
+  let cur = null, subStart = null;
   const emit = (a, b) => {
     const [x1, y1] = tf(a), [x2, y2] = tf(b);
     const len = Math.hypot(x2 - x1, y2 - y1);
     if (len > 0 && len >= minLen) out.push([x1, y1, x2, y2]);
   };
-  for (const op of subOps || []) {
-    if (is(op, 'moveTo')) {
-      const [x, y] = take(2);
+  for (const { name, args: a } of steps) {
+    if (name === 'moveTo') {
+      const [x, y] = a;
       cur = [x, y]; subStart = cur;
-    } else if (is(op, 'lineTo')) {
-      const [x, y] = take(2);
+    } else if (name === 'lineTo') {
+      const [x, y] = a;
       const p = [x, y];
       if (cur) emit(cur, p);
       cur = p;
-    } else if (is(op, 'curveTo')) {
-      const [x1, y1, x2, y2, x3, y3] = take(6);
+    } else if (name === 'curveTo') {
+      const [x1, y1, x2, y2, x3, y3] = a;
       const p1 = [x1, y1], p2 = [x2, y2], p3 = [x3, y3];
       if (cur) {
         const pts = flattenCubic(cur, p1, p2, p3, 6);
         for (let i = 1; i < pts.length; i++) emit(pts[i - 1], pts[i]);
       }
       cur = p3;
-    } else if (is(op, 'closePath')) {
+    } else if (name === 'closePath') {
       if (cur && subStart) emit(cur, subStart);
       cur = subStart;
-    } else if (is(op, 'rectangle')) {
-      const [x, y, w, h] = take(4);
+    } else if (name === 'rectangle') {
+      const [x, y, w, h] = a;
       const p1 = [x, y], p2 = [x + w, y], p3 = [x + w, y + h], p4 = [x, y + h];
       emit(p1, p2); emit(p2, p3); emit(p3, p4); emit(p4, p1);
       cur = p1; subStart = p1;
@@ -131,7 +164,18 @@ export function segmentsFromOpList(opList, OPS, { minLen = 1, max = 80000 } = {}
     else if (is(fn, 'setLineWidth')) lineWidth = args[0];
     else if (is(fn, 'setStrokeRGBColor')) strokeColor = rgbHex(args);
     else if (is(fn, 'setFillRGBColor')) fillColor = rgbHex(args);
-    else if (is(fn, 'constructPath')) { if (!inText) pending = buildPath(args, ctm, OPS, minLen); }
+    else if (is(fn, 'constructPath')) {
+      if (inText) continue;
+      pending = buildPath(args, ctm, OPS, minLen);
+      // pdf.js 6 נושא את פעולת הצביעה בארגומנט הראשון, ואין אחריו stroke/fill נפרד
+      if (typeof args[0] === 'number' && Array.isArray(args[1])) {
+        const paint = args[0];
+        const filled = paint === OPS.fill || paint === OPS.eoFill
+          || paint === OPS.fillStroke || paint === OPS.eoFillStroke;
+        commit(filled);
+        pending = [];
+      }
+    }
     else if (is(fn, 'stroke') || is(fn, 'closeStroke')) { commit(false); pending = []; }
     else if (is(fn, 'fill') || is(fn, 'eoFill')) { commit(true); pending = []; }
     // כל פעולה אחרת — כולל טקסט (בין beginText ל-endText) ותמונות (paintImageXObject וכו') —

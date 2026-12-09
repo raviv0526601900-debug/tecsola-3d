@@ -7,7 +7,9 @@
 <meta name="description" content="עורך תלת־ממד בעברית לתכנון דירות ובתים: קירות, חדרים, דלתות, חלונות, רהיטים, חשמל ונגרות. ייבוא DWG/DXF בדפדפן.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@200;300;400;500;600&family=IBM+Plex+Sans+Hebrew:wght@200;300;400;500;600&display=swap">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/pm.css">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/three.module.js",
@@ -118,14 +120,16 @@
 <!-- ייבוא -->
 <dialog id="dlgImport" class="dlg">
   <form method="dialog" id="importForm">
-    <h2>ייבוא תוכנית DWG / DXF</h2>
+    <h2>ייבוא תוכנית DWG / DXF / PDF</h2>
     <p class="muted">הקובץ נקרא כאן בדפדפן ולא נשלח לשום שרת.</p>
     <label class="drop" id="dropZone">
-      <input type="file" id="fileInput" accept=".dwg,.dxf" hidden>
+      <input type="file" id="fileInput" accept=".dwg,.dxf,.pdf" hidden>
       <b>גררו קובץ לכאן או לחצו לבחירה</b>
-      <span>DWG (עד גרסת 2018) או DXF</span>
+      <span>DWG (עד גרסת 2018), DXF או PDF — וקטורי או סרוק</span>
     </label>
     <div id="wsFiles" class="ws-files"></div>
+    <div id="impPages" class="imp-pages" hidden></div>
+    <div id="impScale" class="imp-scale" hidden></div>
     <div id="importInfo" class="import-info"></div>
     <div class="dlg-actions">
       <button value="cancel" class="tb-btn txt">ביטול</button>
@@ -152,5 +156,12 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script type="module" src="js/main.js"></script>
+<script type="module">
+  // פאנל ניהול הפרויקטים של TECSOLA נטען רק בקישור ההדגמה
+  if (new URLSearchParams(location.search).get("tecsola") === "1") {
+    const { mount } = await import("./js/pm/panel.js");
+    addEventListener("load", () => setTimeout(mount, 400));
+  }
+</script>
 </body>
 </html>
