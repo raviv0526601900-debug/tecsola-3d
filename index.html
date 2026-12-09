@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>צ'אטוש תלת־ממד — עורך מודלים</title>
+<meta name="description" content="עורך תלת־ממד בעברית לתכנון דירות ובתים: קירות, חדרים, דלתות, חלונות, רהיטים, חשמל ונגרות. ייבוא DWG/DXF בדפדפן.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app" class="mode-edit view-split">
+  <!-- סרגל עליון -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">צ</div>
+      <div class="brand-txt"><b>צ'אטוש</b><span>תלת־ממד</span></div>
+    </div>
+    <input id="title" class="title-input" value="מודל חדש" aria-label="שם המודל">
+    <div class="tb-group edit-only">
+      <button class="tb-btn" id="btnUndo" title="ביטול (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button class="tb-btn" id="btnRedo" title="חזרה (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+    </div>
+    <div class="seg" role="tablist" aria-label="תצוגה">
+      <button data-view="plan">תוכנית</button>
+      <button data-view="split" class="on">מפוצל</button>
+      <button data-view="3d">תלת־ממד</button>
+    </div>
+    <div class="tb-spacer"></div>
+    <span id="saveState" class="save-state">לא נשמר</span>
+    <div class="tb-group">
+      <button class="tb-btn txt edit-only" id="btnTemplates">תבניות</button>
+      <button class="tb-btn txt edit-only" id="btnImport">ייבוא DWG/DXF</button>
+      <button class="tb-btn txt" id="btnExport">ייצוא</button>
+      <button class="tb-btn txt" id="btnShare">שיתוף</button>
+      <button class="tb-btn primary edit-only" id="btnSave">שמירה</button>
+      <button class="tb-btn primary view-only" id="btnEditOpen">פתיחה לעריכה</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <!-- כלים (ימין) -->
+    <nav class="rail edit-only" aria-label="כלים">
+      <button class="tool on" data-tool="select" title="בחירה והזזה (V)"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></svg><span>בחירה</span></button>
+      <button class="tool" data-tool="wall" title="ציור קיר (W)"><svg viewBox="0 0 24 24"><path d="M3 17h18M3 12h18M6 7h12"/><rect x="3" y="7" width="18" height="10" rx="1"/></svg><span>קיר</span></button>
+      <button class="tool" data-tool="room" title="חדר מלבני (R)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h6"/></svg><span>חדר</span></button>
+      <button class="tool" data-tool="door" title="דלת (D)"><svg viewBox="0 0 24 24"><path d="M5 20V4h9v16"/><path d="M14 4a9 9 0 0 1 6 8"/><circle cx="11" cy="12" r="1"/></svg><span>דלת</span></button>
+      <button class="tool" data-tool="window" title="חלון (N)"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 5v14M4 12h16"/></svg><span>חלון</span></button>
+      <button class="tool" data-tool="item" title="רהיטים ורכיבים (F)"><svg viewBox="0 0 24 24"><path d="M4 12V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M3 12h18v5H3zM5 17v2M19 17v2"/></svg><span>רכיבים</span></button>
+      <button class="tool" data-tool="measure" title="מדידה (M)"><svg viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg><span>מדידה</span></button>
+      <div class="rail-sep"></div>
+      <button class="tool" data-act="walk" title="סיור בגובה העיניים"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M10 22l1-7-3-3 3-4 4 3 3 1M13 15l2 7"/></svg><span>סיור</span></button>
+      <button class="tool" data-act="fit" title="התאמה למסך"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>התאמה</span></button>
+    </nav>
+
+    <!-- אזור העבודה -->
+    <main class="stage">
+      <section class="pane pane-plan">
+        <svg id="plan" class="plan" tabindex="0" aria-label="תוכנית דו־ממדית"></svg>
+        <div class="pane-label">תוכנית · ס"מ</div>
+        <div class="hint" id="hint"></div>
+      </section>
+      <section class="pane pane-3d">
+        <div id="view3d" class="view3d"></div>
+        <div class="pane-label">תלת־ממד</div>
+        <div class="view-tools">
+          <button data-cam="persp" class="on">פרספקטיבה</button>
+          <button data-cam="top">מבט על</button>
+          <label class="chk"><input type="checkbox" id="chkCeiling"> תקרה</label>
+          <label class="chk"><input type="checkbox" id="chkMarks"> סימוני שיפוץ</label>
+        </div>
+        <div class="walk-help" id="walkHelp">חצים / WASD לתנועה · גרירה לסיבוב המבט · Esc ליציאה</div>
+      </section>
+      <div class="rooms-strip view-only" id="roomsStrip"></div>
+    </main>
+
+    <!-- חלונית צד (שמאל): רכיבים / מאפיינים -->
+    <aside class="side edit-only">
+      <div class="side-tabs">
+        <button data-side="props" class="on">מאפיינים</button>
+        <button data-side="catalog">רכיבים</button>
+        <button data-side="layers">שכבות</button>
+      </div>
+      <div class="side-body" id="sideProps"></div>
+      <div class="side-body hidden" id="sideCatalog">
+        <input id="catSearch" class="search" placeholder="חיפוש רכיב: ספה, ארון, שקע…">
+        <div id="catList"></div>
+      </div>
+      <div class="side-body hidden" id="sideLayers"></div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <span id="stat">—</span>
+    <span class="tb-spacer"></span>
+    <a href="https://github.com/raviv0526601900-debug/chatush-3d-editor" target="_blank" rel="noopener" class="src-link">קוד מקור (GPL-3.0)</a>
+    <span class="credit">ייבוא DWG/DXF מבוסס LibreDWG · תלת־ממד three.js</span>
+  </footer>
+</div>
+
+<!-- תבניות -->
+<dialog id="dlgTemplates" class="dlg wide">
+  <form method="dialog">
+    <h2>תבניות בסיס לפי מקצוע</h2>
+    <p class="muted">כל תבנית נבנתה מראש וניתנת לעריכה מלאה. בחירה מחליפה את המודל הנוכחי (אפשר לבטל עם Ctrl+Z).</p>
+    <div id="tplGrid" class="tpl-grid"></div>
+    <div class="dlg-actions"><button value="cancel" class="tb-btn txt">סגירה</button></div>
+  </form>
+</dialog>
+
+<!-- ייבוא -->
+<dialog id="dlgImport" class="dlg">
+  <form method="dialog" id="importForm">
+    <h2>ייבוא תוכנית DWG / DXF</h2>
+    <p class="muted">הקובץ נקרא כאן בדפדפן ולא נשלח לשום שרת.</p>
+    <label class="drop" id="dropZone">
+      <input type="file" id="fileInput" accept=".dwg,.dxf" hidden>
+      <b>גררו קובץ לכאן או לחצו לבחירה</b>
+      <span>DWG (עד גרסת 2018) או DXF</span>
+    </label>
+    <div id="wsFiles" class="ws-files"></div>
+    <div id="importInfo" class="import-info"></div>
+    <div class="dlg-actions">
+      <button value="cancel" class="tb-btn txt">ביטול</button>
+      <button id="btnDoImport" class="tb-btn primary" value="default" disabled>ייבוא</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ייצוא -->
+<dialog id="dlgExport" class="dlg">
+  <form method="dialog">
+    <h2>ייצוא</h2>
+    <div class="exp-list">
+      <button value="png" class="exp-item"><b>תמונה (PNG)</b><span>צילום התצוגה התלת־ממדית הנוכחית</span></button>
+      <button value="plan" class="exp-item"><b>תוכנית (SVG)</b><span>התוכנית הדו־ממדית עם מידות</span></button>
+      <button value="glb" class="exp-item"><b>מודל תלת־ממד (GLB)</b><span>לפתיחה ב-Blender, SketchUp ו-AR</span></button>
+      <button value="json" class="exp-item"><b>קובץ פרויקט (JSON)</b><span>גיבוי מלא של המודל לעריכה חוזרת</span></button>
+    </div>
+    <div class="dlg-actions"><button value="cancel" class="tb-btn txt">סגירה</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script src="vendor/supabase/supabase.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

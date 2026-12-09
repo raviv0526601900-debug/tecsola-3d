@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>סיור 360 · צ׳אטוש</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; touch-action: none; font-family: Heebo, Arial, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; outline: none; }
+  canvas.drag { cursor: grabbing; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 1; pointer-events: none; transition: opacity .28s ease; }
+  #hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: rgba(20,16,13,.72);
+          color: #F7F2EB; font-size: 14px; padding: 9px 16px; border-radius: 999px; white-space: nowrap;
+          pointer-events: none; transition: opacity .6s ease; opacity: 0; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js" } }
+</script>
+</head>
+<body tabindex="0">
+<div id="fade"></div>
+<div id="hint"></div>
+<script type="module">
+// סיור 360 בין חדרים. בלי ניגון אוטומטי:
+// מחשב — חיצים ימינה/שמאלה להסתכל סביב, למעלה/למטה לעבור חדר, גרירה בעכבר, גלגלת לזום.
+// טלפון — גרירה להסתכל סביב, החלקה מהירה למעלה/למטה לחדר הבא/הקודם, הקשה כפולה לחדר הבא, צביטה לזום.
+import * as THREE from 'three';
+
+const q = new URLSearchParams(location.search);
+const tour = (q.get('tour') || 'demo').replace(/[^a-z0-9_-]/gi, '');
+const rooms = (q.get('rooms') || q.get('p') || '48,49,50,51')
+  .split(',').map(s => s.replace(/[^0-9a-z_-]/gi, '')).filter(Boolean);
+let room = 0;
+let lon = parseFloat(q.get('lon') || '0');
+let lat = parseFloat(q.get('lat') || '0');
+let fov = 75, fovT = 75;
+const touch = matchMedia('(pointer: coarse)').matches;
+
+// סדר הפאות של three: +x, -x, +y, -y, +z, -z  ←  ימין, שמאל, למעלה, למטה, קדימה, אחורה
+const ORDER = [1, 3, 4, 5, 0, 2];
+const urls = (p, s) => ORDER.map(f => `tours/${tour}/p${p}_${f}${s}.jpg`);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.domElement.tabIndex = 0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.1, 10);
+const fadeEl = document.getElementById('fade');
+const hintEl = document.getElementById('hint');
+
+// טעינה: קודם גרסה קלה של כל החדרים, ואז חדות מלאה ברקע
+const loader = new THREE.CubeTextureLoader();
+const tex = rooms.map(() => ({ low: null, hi: null }));
+const prep = (t) => { t.colorSpace = THREE.SRGBColorSpace; return t; };
+const show = () => {
+  const t = tex[room].hi || tex[room].low;
+  if (t) { scene.background = t; fadeEl.style.opacity = '0'; }
+};
+const loadRoom = (i) => new Promise((res) => {
+  loader.load(urls(rooms[i], '_s'), (t) => { tex[i].low = prep(t); if (i === room) show(); res(); });
+});
+(async () => {
+  await loadRoom(0);
+  for (let i = 1; i < rooms.length; i++) loadRoom(i);
+  for (let i = 0; i < rooms.length; i++) {
+    loader.load(urls(rooms[i], ''), (t) => { tex[i].hi = prep(t); if (i === room) show(); });
+  }
+})();
+
+let busy = false;
+function go(step) {
+  if (busy || rooms.length < 2) return;
+  const next = (room + step + rooms.length) % rooms.length;
+  busy = true;
+  fovT = step > 0 ? 55 : 90;              // תחושת צעד קדימה או אחורה
+  fadeEl.style.opacity = '1';
+  setTimeout(() => {
+    room = next; lat = 0; fov = step > 0 ? 90 : 60; fovT = 75;
+    camera.fov = fov; camera.updateProjectionMatrix();
+    show();
+    if (!tex[room].low) fadeEl.style.opacity = '1';
+    flashHint();
+    busy = false;
+  }, 300);
+}
+
+// רמז קטן שנעלם — בלי שכבות קבועות על התמונה
+let hintTimer = 0;
+function flashHint(first = false) {
+  const n = rooms.length > 1 ? ` · חדר ${room + 1}/${rooms.length}` : '';
+  hintEl.textContent = (touch
+    ? 'גררו להסתכל סביב · החלקה מהירה למעלה לחדר הבא'
+    : '← → להסתכל סביב · ↑ ↓ לעבור חדר') + n;
+  hintEl.style.opacity = '1';
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { hintEl.style.opacity = '0'; }, first ? 4500 : 1800);
+}
+flashHint(true);
+
+// מקלדת
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  const k = e.key;
+  if (k === 'ArrowUp' || k === 'PageUp' || k === 'Enter' || k === ' ') { e.preventDefault(); go(+1); return; }
+  if (k === 'ArrowDown' || k === 'PageDown' || k === 'Backspace') { e.preventDefault(); go(-1); return; }
+  if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'a' || k === 'd') { e.preventDefault(); keys.add(k); }
+  if (k === '+' || k === '=') fovT = Math.max(30, fovT - 8);
+  if (k === '-') fovT = Math.min(100, fovT + 8);
+  if (k === 'Escape' && parent !== window) parent.postMessage({ type: 'chatush3d:close' }, '*');
+});
+addEventListener('keyup', (e) => keys.delete(e.key));
+addEventListener('blur', () => keys.clear());
+
+// עכבר ומגע
+const el = renderer.domElement;
+const pts = new Map();
+let dragging = false, px = 0, py = 0, sx = 0, sy = 0, st = 0, pinch0 = 0, fov0 = fov, lastTap = 0;
+el.addEventListener('pointerdown', (e) => {
+  el.focus();
+  el.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); fov0 = fovT;
+  }
+  dragging = true; px = sx = e.clientX; py = sy = e.clientY; st = performance.now();
+  el.classList.add('drag');
+});
+el.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch0 > 0) fovT = THREE.MathUtils.clamp(fov0 * pinch0 / d, 30, 100);
+    return;
+  }
+  if (!dragging) return;
+  const k = fov / innerHeight;
+  lon += (e.clientX - px) * k;
+  lat += (e.clientY - py) * k;
+  px = e.clientX; py = e.clientY;
+});
+const up = (e) => {
+  const wasPinch = pts.size > 1;
+  pts.delete(e.pointerId);
+  if (pts.size === 0) {
+    dragging = false; el.classList.remove('drag');
+    if (!wasPinch && e.pointerType === 'touch') {
+      const dx = e.clientX - sx, dy = e.clientY - sy, dt = performance.now() - st;
+      if (dt < 280 && Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 1.5) {
+        lat -= dy * fov / innerHeight;      // ביטול ההטיה שנגרמה מההחלקה
+        go(dy < 0 ? +1 : -1);
+      } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+        const now = performance.now();
+        if (now - lastTap < 320) { go(+1); lastTap = 0; } else lastTap = now;
+      }
+    }
+  }
+  pinch0 = 0;
+};
+el.addEventListener('pointerup', up);
+el.addEventListener('pointercancel', up);
+el.addEventListener('dblclick', () => go(+1));
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  fovT = THREE.MathUtils.clamp(fovT + e.deltaY * 0.04, 30, 100);
+}, { passive: false });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// מנסים לקבל פוקוס כדי שהחיצים יעבדו מיד
+const grab = () => { try { window.focus(); el.focus({ preventScroll: true }); } catch (_) {} };
+grab(); setTimeout(grab, 400);
+
+const target = new THREE.Vector3();
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (keys.has('ArrowLeft') || keys.has('a')) lon += dt * 70;
+  if (keys.has('ArrowRight') || keys.has('d')) lon -= dt * 70;
+  lat = Math.max(-85, Math.min(85, lat));
+  fov += (fovT - fov) * Math.min(1, dt * 9);
+  const phi = THREE.MathUtils.degToRad(90 - lat);
+  const theta = THREE.MathUtils.degToRad(lon);
+  target.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));
+  camera.lookAt(target);
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
