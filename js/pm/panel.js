@@ -58,11 +58,20 @@ function band() {
     const btn = el('button', 'tx-stage');
     btn.dataset.s = st;
     btn.type = 'button';
-    btn.innerHTML = `<span>${t('stage.' + s.id)}</span><span class="tx-loc">${t('team.' + s.country.toLowerCase())}</span>`;
+    btn.innerHTML = `<span class="tx-nm">${t('stage.' + s.id)}</span>` +
+      `<span class="tx-loc">${t('team.' + s.country.toLowerCase())}</span>`;
     btn.title = `${t('app.stageOf', { n: i + 1, total: STAGES.length })} · ${t('stage.' + s.id)}`;
     btn.onclick = () => openDrawer(s.id);
     strip.append(btn);
   });
+
+  const cur = STAGES.findIndex((x) => stageState(x.id) === 'current' || stageState(x.id) === 'blocked');
+  const curStage = STAGES[cur < 0 ? STAGES.length - 1 : cur];
+  const now = el('div', 'tx-now',
+    `<b>${t('stage.' + curStage.id)}</b>` +
+    `<span>${t('app.stageOf', { n: (cur < 0 ? STAGES.length : cur + 1), total: STAGES.length })}</span>`);
+  now.dataset.s = stageState(curStage.id);
+  strip.append(now);
 
   const right = el('div', 'tx-right');
   const team = el('div', 'tx-team');

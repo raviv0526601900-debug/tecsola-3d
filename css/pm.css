@@ -232,6 +232,33 @@ body.tx-demo .tx-docked .tx-close { display: none; }
 /* המגירה היא פריט גריד גבוה; בלי הגבלת גובה מפורשת היא מותחת את כל השורה
    והקנבס של התלת־ממד גולש מעבר לחלון. */
 body.tx-demo .body { grid-template-rows: minmax(0, 1fr); }
-body.tx-demo .body > * { min-height: 0; max-height: 100%; }
-body.tx-demo .tx-drawer.tx-docked { height: 100%; overflow: hidden; }
+/* העמודות מוגדרות במפורש, ולכן גם השורה חייבת להיות מפורשת:
+   בלעדיה הפריט שחוזר אחורה בעמודות נדחף לשורה שנייה והשורה הראשונה מתאפסת. */
+body.tx-demo .body > * { min-height: 0; align-self: stretch; grid-row: 1; }
+body.tx-demo .tx-drawer.tx-docked { overflow: hidden; }
 body.tx-demo .stage, body.tx-demo .pane-3d { min-height: 0; }
+
+/* ------------------------------------- התכווצות רצועת השלבים
+   רחב: שם השלב והמדינה. בינוני: בלי מדינה. צר: הבאיות נשארות כמד
+   התקדמות, והשלב הנוכחי בלבד נקרא בשמו לצד הרצועה. */
+.tx-now { display: none; align-items: center; gap: 8px; padding-inline: 12px; white-space: nowrap; }
+.tx-now b { font-size: 12.5px; font-weight: 600; }
+.tx-now[data-s='blocked'] b { color: var(--tx-flag); }
+.tx-now[data-s='current'] b { color: var(--tx-ink); }
+.tx-now span { font-size: 10.5px; color: var(--tx-dim); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1600px) { .tx-stage .tx-loc { display: none; } }
+
+@media (max-width: 1280px) {
+  :root { --tx-band: 84px; }
+  .tx-stage { padding: 14px 3px 12px; }
+  .tx-stage .tx-nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tx-now { display: flex; }
+  .tx-mark { font-size: 19px; letter-spacing: .28em; text-indent: .28em; }
+  .tx-meta { display: none; }
+}
+
+@media (max-width: 1000px) {
+  .tx-band { grid-template-columns: auto 1fr auto; gap: 12px; padding-inline: 14px; }
+  .tx-team { display: none; }
+}
