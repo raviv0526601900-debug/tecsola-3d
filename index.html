@@ -161,7 +161,7 @@
   // ה-import הדינמי עלול להסתיים אחרי אירוע load, ולכן לא נתלים בו.
   if (new URLSearchParams(location.search).get("tecsola") === "1") {
     import("./js/pm/panel.js")
-      .then(({ mount }) => setTimeout(mount, 500))
+      .then(({ mount }) => mount())
       .catch((e) => console.error("TECSOLA panel failed to load", e));
   }
 </script>

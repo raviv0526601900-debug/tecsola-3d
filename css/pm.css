@@ -113,10 +113,11 @@ body.tx-on #app { grid-template-rows: var(--tx-band) 60px 1fr 30px; }
 .tx-open:hover .tx-count { color: #ff8a6a; }
 
 /* ------------------------------------------------- בלוני סימון על המודל */
-.pane-3d { position: relative; }
+.pane-3d, .view3d { position: relative; }
 .tx-pins { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
 .tx-pin {
-  position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); pointer-events: auto;
+  transition: none;
   width: 26px; height: 26px; border-radius: 50%;
   background: var(--tx-sheet); border: 1px solid var(--tx-ink);
   font-family: var(--tx-font); font-size: 12px; font-weight: 500;

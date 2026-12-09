@@ -166,23 +166,76 @@ function actions() {
 }
 
 // ------------------------------------------------------------- בלוני סימון
+let pinEls = [];
+let pinLoop = 0;
+
+/** נקודת העוגן של הבקשה בעולם: אמצע הקיר שאליו היא מתייחסת, בגובה שנקבע. */
+function worldOf(q) {
+  const walls = window.__app?.scene?.walls || [];
+  if (q.at && walls.length) {
+    const w = walls[q.at.wall % walls.length];
+    return [(w.a[0] + w.b[0]) / 2, q.at.h ?? 150, (w.a[1] + w.b[1]) / 2];
+  }
+  return null;
+}
+
 function pins() {
-  // הבלונים יושבים בתוך תצוגת התלת־ממד עצמה, באחוזים — בלי חישובי פיקסלים
-  // שמתיישנים ברגע שהפריסה זזה.
   const wrap = el('div', 'tx-pins');
+  pinEls = [];
   for (const q of state.requests) {
-    if (!q.anchor) continue;
     const p = el('button', 'tx-pin' + (state.sel === q.id ? ' on' : ''), String(q.n));
     p.type = 'button';
     p.dataset.blocking = q.blocking ? '1' : '0';
     p.dataset.state = q.state;
-    p.style.insetInlineStart = `${q.anchor[0] * 100}%`;
-    p.style.top = `${q.anchor[1] * 100}%`;
     p.title = textOf(q).title;
     p.onclick = () => { state.sel = q.id; openDrawer(q.stage); };
     wrap.append(p);
+    pinEls.push({ q, el: p });
   }
   return wrap;
+}
+
+/** הטלת נקודה בעולם ל-NDC. מחושב ידנית כדי לא לייבא עוד עותק של three. */
+function project([x, y, z], cam) {
+  const v = cam.matrixWorldInverse.elements, p = cam.projectionMatrix.elements;
+  const ex = v[0] * x + v[4] * y + v[8] * z + v[12];
+  const ey = v[1] * x + v[5] * y + v[9] * z + v[13];
+  const ez = v[2] * x + v[6] * y + v[10] * z + v[14];
+  const cx = p[0] * ex + p[4] * ey + p[8] * ez + p[12];
+  const cy = p[1] * ex + p[5] * ey + p[9] * ez + p[13];
+  const cw = p[3] * ex + p[7] * ey + p[11] * ez + p[15];
+  if (!cw || cw <= 0) return null;          // מאחורי המצלמה
+  return [cx / cw, cy / cw];
+}
+
+/** מצמיד כל בלון לנקודה שלו במודל, פריים אחר פריים, כך שהוא נע עם הסיבוב. */
+function placePins() {
+  const view = window.__app?._view;
+  const cam = view?.camera, host = view?.el;
+  if (!cam || !host || !pinEls.length) return;
+  const w = host.clientWidth, h = host.clientHeight;
+  for (const { q, el: node } of pinEls) {
+    const wp = worldOf(q);
+    if (!wp) { node.hidden = true; continue; }
+    const ndc = project(wp, cam);
+    node.hidden = !ndc;
+    if (!ndc) continue;
+    node.style.left = `${(ndc[0] * 0.5 + 0.5) * w}px`;
+    node.style.top = `${(-ndc[1] * 0.5 + 0.5) * h}px`;
+  }
+}
+
+let pinBound = false;
+function startPinLoop() {
+  placePins();
+  if (!pinBound) {
+    // המסלול העיקרי הוא אירוע הבקרה; ה-rAF הוא רשת ביטחון לאנימציות
+    window.__app?._view?.controls?.addEventListener?.('change', placePins);
+    pinBound = true;
+  }
+  if (pinLoop) return;
+  const tick = () => { placePins(); pinLoop = requestAnimationFrame(tick); };
+  pinLoop = requestAnimationFrame(tick);
 }
 
 // ----------------------------------------------------------------- מגירה
@@ -329,7 +382,8 @@ export function render() {
   const dr = drawer();
   if (docked()) (document.querySelector('.body') || document.body).append(dr);
   else document.body.append(dr);
-  (document.querySelector('.pane-3d') || document.body).append(pins());
+  (document.querySelector('.view3d') || document.querySelector('.pane-3d') || document.body).append(pins());
+  startPinLoop();
   if (!mounted) {
     document.body.classList.add('tx-on');
     addEventListener('resize', () => render());
@@ -348,6 +402,9 @@ export function mount() {
     try { a?._view?.resize?.(); a?._plan?.resize?.(); } catch (_) {}
     try { a?._view?.fit?.(a.scene); a?._plan?.fit?.(); } catch (_) {}
   };
+  // טיימרים נחנקים בלשונית מוסתרת, לכן נתלים באירועים אמיתיים בלבד
   requestAnimationFrame(() => { dispatchEvent(new Event('resize')); refit(); });
-  setTimeout(refit, 400);
+  addEventListener('load', () => { render(); refit(); }, { once: true });
+  const host = document.querySelector('.view3d');
+  if (host) new ResizeObserver(() => refit()).observe(host);
 }
