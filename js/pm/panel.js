@@ -3,6 +3,7 @@ import { STAGES, blockers, canMove, canCloseStage } from './model.js';
 import { t, setLang, lang, LANGS, fmtDate } from './i18n.js';
 import { MEMBERS, PROJECT, REQUESTS, VIEWER } from './demo.js';
 import { WALL_TYPES, CATALOG_IS_ASSUMED, snapWall } from './catalog.js';
+import { setUiLang } from './translate.js';
 
 const state = {
   project: { ...PROJECT },
@@ -95,7 +96,7 @@ function band() {
     bt.type = 'button';
     bt.setAttribute('aria-pressed', String(code === lang()));
     bt.title = cfg.name;
-    bt.onclick = () => { setLang(code); render(); };
+    bt.onclick = () => { setLang(code); setUiLang(code); render(); };
     langs.append(bt);
   }
 
@@ -393,6 +394,7 @@ export function render() {
 
 export function mount() {
   setLang('he');
+  setUiLang('he');
   if (document.body.classList.contains('tx-demo')) state.open = true;
   render();
   // הפאנל שינה את גובה האזור אחרי שהעורך כבר מדד את עצמו.
