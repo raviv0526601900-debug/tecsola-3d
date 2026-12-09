@@ -302,3 +302,38 @@ body.tx-demo #app { grid-template-rows: var(--tx-band) 52px 1fr 30px; }
 .tx-seg button:last-child { border-inline-end: 0; }
 .tx-seg button[aria-pressed='true'] { background: var(--tx-ink); color: var(--tx-paper); }
 @media (max-width: 1000px) { .tx-model span, .tx-seg button:nth-child(2) { display: none; } }
+
+/* ------------------------------------------------- מדריך וטולטיפים */
+[data-tx-tip] { position: relative; }
+[data-tx-tip]:hover::after {
+  content: attr(data-tx-tip);
+  position: absolute; z-index: 90; inset-inline-start: 50%; top: calc(100% + 7px);
+  transform: translateX(-50%); white-space: nowrap;
+  background: var(--tx-ink); color: var(--tx-paper);
+  font-family: var(--tx-font); font-size: 11.5px; font-weight: 500;
+  padding: 5px 10px; border-radius: 2px; pointer-events: none;
+}
+html[dir='rtl'] [data-tx-tip]:hover::after { transform: translateX(50%); }
+.rail[data-tx-tip]:hover::after, .stage[data-tx-tip]:hover::after,
+.tx-drawer[data-tx-tip]:hover::after { display: none; }   /* אזורים גדולים — רק במדריך */
+
+.tx-spot { outline: 2px solid var(--tx-signal); outline-offset: 2px; position: relative; z-index: 70; }
+
+.tx-guide {
+  position: fixed; z-index: 95; background: var(--tx-ink); color: var(--tx-paper);
+  font-family: var(--tx-font); border-radius: 3px; padding: 16px 18px 14px;
+  box-shadow: 0 18px 50px rgba(20, 22, 26, .4);
+}
+.tx-guide-n { font-size: 10.5px; letter-spacing: .12em; color: #9aa0a0; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.tx-guide h3 { margin: 0 0 7px; font-size: 15px; font-weight: 600; }
+.tx-guide p { margin: 0 0 14px; font-size: 12.5px; line-height: 1.6; color: #d4d7d4; }
+.tx-guide-act { display: flex; gap: 8px; justify-content: flex-end; }
+.tx-guide-act button {
+  font-family: inherit; font-size: 12px; font-weight: 500; padding: 6px 14px;
+  border: 1px solid #4a4f55; background: transparent; color: var(--tx-paper); border-radius: 2px;
+}
+.tx-guide-act button:hover:not(:disabled) { border-color: var(--tx-paper); }
+.tx-guide-act button:disabled { opacity: .4; }
+.tx-guide-act .go { background: var(--tx-paper); color: var(--tx-ink); border-color: var(--tx-paper); }
+.tx-help { margin-inline-start: 2px; }
+.tx-help[aria-pressed='true'] { background: var(--tx-ink); color: var(--tx-paper); }

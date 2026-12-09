@@ -4,6 +4,7 @@ import { t, setLang, lang, LANGS, fmtDate } from './i18n.js';
 import { MEMBERS, PROJECT, REQUESTS, VIEWER } from './demo.js';
 import { WALL_TYPES, CATALOG_IS_ASSUMED, snapWall } from './catalog.js';
 import { setUiLang } from './translate.js';
+import * as guide from './guide.js';
 
 const state = {
   project: { ...PROJECT },
@@ -109,7 +110,16 @@ function band() {
   who.innerHTML = `<div class="tx-face" data-role="${VIEWER.role}">${esc(initials(VIEWER))}</div>` +
     `<div class="tx-who"><b>${esc(VIEWER.name)}</b><span>${t('role.' + VIEWER.role)} · ${esc(VIEWER.org)}</span></div>`;
 
-  right.append(team, langs, open, who);
+  const help = el('button', 'tx-open tx-help', guide.guideLabel());
+  help.type = 'button';
+  help.setAttribute('aria-pressed', String(guide.isOpen()));
+  // render() בונה מחדש את הרצועה ומוחק את ההדגשה, ולכן הוא קודם לפתיחה
+  help.onclick = () => {
+    if (guide.isOpen()) { guide.close(); render(); }
+    else { render(); guide.showStep(0); }
+  };
+
+  right.append(team, langs, help, open, who);
   b.append(id, strip, right);
   return b;
 }
@@ -385,6 +395,7 @@ export function render() {
   else document.body.append(dr);
   (document.querySelector('.view3d') || document.querySelector('.pane-3d') || document.body).append(pins());
   startPinLoop();
+  guide.applyTips();
   if (!mounted) {
     document.body.classList.add('tx-on');
     addEventListener('resize', () => render());
