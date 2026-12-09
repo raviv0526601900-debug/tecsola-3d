@@ -279,4 +279,13 @@ export function mount() {
   setLang('he');
   if (document.body.classList.contains('tx-demo')) state.open = true;
   render();
+  // הפאנל שינה את גובה האזור אחרי שהעורך כבר מדד את עצמו.
+  // ה-ResizeObserver של התלת־ממד לא תמיד תופס את זה, אז מודדים מחדש במפורש.
+  const refit = () => {
+    const a = window.__app;
+    try { a?._view?.resize?.(); a?._plan?.resize?.(); } catch (_) {}
+    try { a?._view?.fit?.(a.scene); a?._plan?.fit?.(); } catch (_) {}
+  };
+  requestAnimationFrame(() => { dispatchEvent(new Event('resize')); refit(); });
+  setTimeout(refit, 400);
 }

@@ -228,3 +228,10 @@ body.tx-demo .tx-docked .tx-close { display: none; }
   body.tx-demo .stage { grid-column: 2; }
   body.tx-demo .tx-drawer.tx-docked { grid-column: 3; }
 }
+
+/* המגירה היא פריט גריד גבוה; בלי הגבלת גובה מפורשת היא מותחת את כל השורה
+   והקנבס של התלת־ממד גולש מעבר לחלון. */
+body.tx-demo .body { grid-template-rows: minmax(0, 1fr); }
+body.tx-demo .body > * { min-height: 0; max-height: 100%; }
+body.tx-demo .tx-drawer.tx-docked { height: 100%; overflow: hidden; }
+body.tx-demo .stage, body.tx-demo .pane-3d { min-height: 0; }
