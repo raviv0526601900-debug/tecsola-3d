@@ -130,6 +130,12 @@ function band() {
 // ומפעילים את הפקדים המקוריים, כך שכל התנהגות העורך נשמרת.
 const SEG = [['plan', 'תוכנית'], ['split', 'מפוצל'], ['3d', 'תלת־ממד']];
 
+// אותו קו שרטוט של שאר הממשק, ולא תווי חץ טיפוגרפיים
+const ICON = {
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  redo: '<svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>',
+};
+
 function proxy(sel) {
   const t = document.querySelector(sel);
   if (t) t.click();
@@ -143,11 +149,12 @@ function actions() {
   name.innerHTML = `<b>${esc(title?.value || '')}</b><span>${esc(document.getElementById('saveState')?.textContent || '')}</span>`;
 
   const hist = el('div', 'tx-grp');
-  for (const [id, label] of [['btnUndo', '↶'], ['btnRedo', '↷']]) {
-    const b = el('button', 'tx-act', label);
+  for (const [id, icon] of [['btnUndo', ICON.undo], ['btnRedo', ICON.redo]]) {
+    const b = el('button', 'tx-act tx-icon', icon);
     b.type = 'button';
-    b.title = id === 'btnUndo' ? 'ביטול' : 'חזרה';
-    b.onclick = () => proxy('#' + id);
+    b.title = id === 'btnUndo' ? 'ביטול (Ctrl+Z)' : 'חזרה (Ctrl+Y)';
+    b.disabled = !!document.getElementById(id)?.disabled;
+    b.onclick = () => { proxy('#' + id); render(); };
     hist.append(b);
   }
 
@@ -341,8 +348,10 @@ function card(q) {
 }
 
 function catalogBlock() {
-  const box = el('div', 'tx-cat');
-  box.append(el('h3', null, t('cat.title')));
+  const box = el('details', 'tx-cat');
+  box.open = false;
+  const sum = el('summary', null, t('cat.title'));
+  box.append(sum);
   if (CATALOG_IS_ASSUMED) box.append(el('p', 'tx-assumed', '▲ ' + t('cat.assumed')));
 
   // דוגמה חיה: הקירות של המודל הפתוח, מוצמדים לקטלוג
@@ -354,6 +363,8 @@ function catalogBlock() {
     r.panels += s.panels; r.len += s.length; r.bad += s.exact ? 0 : 1;
     rows.set(s.code, r);
   }
+  const bad = [...rows.values()].reduce((n, r) => n + r.bad, 0);
+  if (bad) sum.insertAdjacentHTML('beforeend', ` <span class="tx-bad">${bad} ${t('cat.exceptions')}</span>`);
   const tbl = el('table', 'tx-bom',
     `<thead><tr><th>${t('cat.title')}</th><th>${t('cat.panels')}</th><th>m</th><th>${t('cat.exceptions')}</th></tr></thead>`);
   const tb = el('tbody');

@@ -337,3 +337,33 @@ html[dir='rtl'] [data-tx-tip]:hover::after { transform: translateX(50%); }
 .tx-guide-act .go { background: var(--tx-paper); color: var(--tx-ink); border-color: var(--tx-paper); }
 .tx-help { margin-inline-start: 2px; }
 .tx-help[aria-pressed='true'] { background: var(--tx-ink); color: var(--tx-paper); }
+
+/* כלל הטולטיפ מציב position: relative על כל יעד, וזה דרס את המיקום המוחלט
+   של הבלונים והוציא אותם מהמסך. הם נשארים ממוקמים ביחס לתצוגה. */
+.tx-pin[data-tx-tip] { position: absolute; }
+
+/* הקטלוג מתקפל, כך שרשימת הבקשות מקבלת את כל הגובה ואף כרטיס לא נחתך */
+details.tx-cat { flex: none; }
+details.tx-cat > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 600; letter-spacing: .02em;
+}
+details.tx-cat > summary::-webkit-details-marker { display: none; }
+details.tx-cat > summary::before {
+  content: '▸'; color: var(--tx-dim); font-size: 10px; transition: transform .15s;
+}
+html[dir='rtl'] details.tx-cat > summary::before { content: '◂'; }
+details.tx-cat[open] > summary::before { transform: rotate(90deg); }
+html[dir='rtl'] details.tx-cat[open] > summary::before { transform: rotate(-90deg); }
+details.tx-cat > summary + * { margin-top: 10px; }
+.tx-bad { color: var(--tx-flag); font-weight: 500; margin-inline-start: auto; }
+
+/* אייקוני הסרגל בקו אחיד עם שאר הממשק */
+.tx-act.tx-icon { padding: 6px 9px; line-height: 0; }
+.tx-act.tx-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tx-act:disabled { opacity: .35; cursor: default; }
+.tx-act:disabled:hover { border-color: var(--tx-rule); }
+
+/* שורת הקרדיטים נשארת — חובה רישיונית — אבל מוצנעת בהדגמה */
+body.tx-demo .status { font-size: 10.5px; opacity: .5; }
+body.tx-demo .status:hover { opacity: 1; }
