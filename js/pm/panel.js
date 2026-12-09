@@ -403,6 +403,18 @@ export function render() {
   }
 }
 
+/** בביקור הראשון המדריך נפתח מעצמו; אחר כך רק בלחיצה על "מדריך".
+    ?guide=1 כופה פתיחה (שימושי בהדגמה חיה), ?guide=0 מדלג. */
+function openGuideOnce() {
+  const q = new URLSearchParams(location.search).get('guide');
+  if (q === '0') return;
+  let seen = false;
+  try { seen = localStorage.getItem('tx-guide-seen') === '1'; } catch (_) {}
+  if (q !== '1' && seen) return;
+  try { localStorage.setItem('tx-guide-seen', '1'); } catch (_) {}
+  requestAnimationFrame(() => guide.showStep(0));
+}
+
 export function mount() {
   setLang('he');
   setUiLang('he');
@@ -417,7 +429,9 @@ export function mount() {
   };
   // טיימרים נחנקים בלשונית מוסתרת, לכן נתלים באירועים אמיתיים בלבד
   requestAnimationFrame(() => { dispatchEvent(new Event('resize')); refit(); });
-  addEventListener('load', () => { render(); refit(); }, { once: true });
+  // אירוע load כבר חלף כשהמודול נטען דינמית, ולכן בודקים את המצב במקום להמתין
+  if (document.readyState === 'complete') { refit(); openGuideOnce(); }
+  else addEventListener('load', () => { render(); refit(); openGuideOnce(); }, { once: true });
   const host = document.querySelector('.view3d');
   if (host) new ResizeObserver(() => refit()).observe(host);
 }
