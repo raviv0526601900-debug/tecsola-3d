@@ -262,3 +262,42 @@ body.tx-demo .stage, body.tx-demo .pane-3d { min-height: 0; }
   .tx-band { grid-template-columns: auto 1fr auto; gap: 12px; padding-inline: 14px; }
   .tx-team { display: none; }
 }
+
+/* ההדגמה מציגה מערכת אחת. פעולות שתלויות בחשבון או שייכות למוצר הקודם
+   מוסתרות, ונשארות פעולות הבילדר עצמן. */
+body.tx-demo #btnTemplates,
+body.tx-demo #btnShare,
+body.tx-demo #btnSave,
+body.tx-demo #btnEditOpen { display: none; }
+body.tx-demo .topbar { padding-inline: 18px; }
+
+/* ---------------------------------------------- שורת הפעולות של TECSOLA */
+body.tx-demo .topbar { display: none; }
+body.tx-demo #app { grid-template-rows: var(--tx-band) 52px 1fr 30px; }
+
+.tx-actions {
+  font-family: var(--tx-font); background: var(--tx-sheet);
+  border-bottom: 1px solid var(--tx-rule);
+  display: flex; align-items: center; gap: 10px; padding-inline: 20px; min-width: 0;
+}
+.tx-fill { flex: 1; }
+.tx-model { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.tx-model b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-model span { font-size: 11px; color: var(--tx-dim); white-space: nowrap; }
+.tx-grp { display: flex; gap: 6px; }
+.tx-act {
+  font-family: inherit; font-size: 12px; font-weight: 500; color: var(--tx-ink);
+  background: transparent; border: 1px solid var(--tx-rule); border-radius: 2px;
+  padding: 6px 12px; min-width: 34px;
+}
+.tx-act:hover { border-color: var(--tx-ink); }
+.tx-act.go { background: var(--tx-ink); color: var(--tx-paper); border-color: var(--tx-ink); }
+.tx-act.go:hover { background: #000; }
+.tx-seg { display: flex; border: 1px solid var(--tx-rule); border-radius: 2px; overflow: hidden; }
+.tx-seg button {
+  font-family: inherit; font-size: 12px; font-weight: 500; color: var(--tx-dim);
+  background: transparent; border: 0; border-inline-end: 1px solid var(--tx-rule-soft); padding: 6px 12px;
+}
+.tx-seg button:last-child { border-inline-end: 0; }
+.tx-seg button[aria-pressed='true'] { background: var(--tx-ink); color: var(--tx-paper); }
+@media (max-width: 1000px) { .tx-model span, .tx-seg button:nth-child(2) { display: none; } }

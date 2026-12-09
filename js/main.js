@@ -735,6 +735,10 @@ async function boot() {
     // קישור ההדגמה של TECSOLA: מודל בסיסי נטען מיד, בלי חשבון ובלי התחברות
     if (params.get('tecsola') === '1') {
       document.body.classList.add('tx-demo');
+      // ההדגמה היא תמיד עריכה מלאה, גם על מסך נמוך שזוהה כנייד
+      app.viewOnly = false;
+      $('#app').classList.replace('mode-view', 'mode-edit');
+      $('#app').classList.remove('is-mobile');
       loadScene(templateFor('architect'));
       $$('.seg [data-view]').find((b) => b.dataset.view === '3d')?.click();
       setSave('', 'מודל הדגמה');

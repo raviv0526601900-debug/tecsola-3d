@@ -113,6 +113,58 @@ function band() {
   return b;
 }
 
+
+// --------------------------------------------------------- שורת הפעולות
+// הסרגל הישן של העורך מוסתר בהדגמה; הכפתורים שנשארו רלוונטיים מוצגים כאן
+// ומפעילים את הפקדים המקוריים, כך שכל התנהגות העורך נשמרת.
+const SEG = [['plan', 'תוכנית'], ['split', 'מפוצל'], ['3d', 'תלת־ממד']];
+
+function proxy(sel) {
+  const t = document.querySelector(sel);
+  if (t) t.click();
+}
+
+function actions() {
+  const bar = el('div', 'tx-actions');
+
+  const name = el('div', 'tx-model');
+  const title = document.getElementById('title');
+  name.innerHTML = `<b>${esc(title?.value || '')}</b><span>${esc(document.getElementById('saveState')?.textContent || '')}</span>`;
+
+  const hist = el('div', 'tx-grp');
+  for (const [id, label] of [['btnUndo', '↶'], ['btnRedo', '↷']]) {
+    const b = el('button', 'tx-act', label);
+    b.type = 'button';
+    b.title = id === 'btnUndo' ? 'ביטול' : 'חזרה';
+    b.onclick = () => proxy('#' + id);
+    hist.append(b);
+  }
+
+  const seg = el('div', 'tx-seg');
+  const cur = document.getElementById('app')?.className || '';
+  for (const [v, label] of SEG) {
+    const b = el('button', null, label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(cur.includes('view-' + v)));
+    b.onclick = () => {
+      document.querySelectorAll('.seg [data-view]').forEach((x) => { if (x.dataset.view === v) x.click(); });
+      render();
+    };
+    seg.append(b);
+  }
+
+  const ops = el('div', 'tx-grp');
+  for (const [id, label, cls] of [['btnImport', 'ייבוא תכנית', 'go'], ['btnExport', 'ייצוא', '']]) {
+    const b = el('button', 'tx-act ' + cls, label);
+    b.type = 'button';
+    b.onclick = () => proxy('#' + id);
+    ops.append(b);
+  }
+
+  bar.append(name, el('div', 'tx-fill'), hist, seg, ops);
+  return bar;
+}
+
 // ------------------------------------------------------------- בלוני סימון
 function pins() {
   // הבלונים יושבים בתוך תצוגת התלת־ממד עצמה, באחוזים — בלי חישובי פיקסלים
@@ -271,7 +323,8 @@ function openDrawer(stageId) {
 let mounted = false;
 export function render() {
   const app = document.getElementById('app') || document.body;
-  document.querySelectorAll('.tx-band, .tx-pins, .tx-drawer').forEach((n) => n.remove());
+  document.querySelectorAll('.tx-band, .tx-actions, .tx-pins, .tx-drawer').forEach((n) => n.remove());
+  if (document.body.classList.contains('tx-demo')) app.prepend(actions());
   app.prepend(band());
   const dr = drawer();
   if (docked()) (document.querySelector('.body') || document.body).append(dr);
