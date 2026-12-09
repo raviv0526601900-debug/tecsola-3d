@@ -106,17 +106,17 @@ function band() {
 
 // ------------------------------------------------------------- בלוני סימון
 function pins() {
+  // הבלונים יושבים בתוך תצוגת התלת־ממד עצמה, באחוזים — בלי חישובי פיקסלים
+  // שמתיישנים ברגע שהפריסה זזה.
   const wrap = el('div', 'tx-pins');
-  const host = document.querySelector('.view3d, #view3d, .body') || document.body;
-  const r = host.getBoundingClientRect();
   for (const q of state.requests) {
     if (!q.anchor) continue;
     const p = el('button', 'tx-pin' + (state.sel === q.id ? ' on' : ''), String(q.n));
     p.type = 'button';
     p.dataset.blocking = q.blocking ? '1' : '0';
     p.dataset.state = q.state;
-    p.style.insetInlineStart = `${r.left + q.anchor[0] * r.width}px`;
-    p.style.top = `${r.top + q.anchor[1] * r.height}px`;
+    p.style.insetInlineStart = `${q.anchor[0] * 100}%`;
+    p.style.top = `${q.anchor[1] * 100}%`;
     p.title = textOf(q).title;
     p.onclick = () => { state.sel = q.id; openDrawer(q.stage); };
     wrap.append(p);
@@ -125,8 +125,10 @@ function pins() {
 }
 
 // ----------------------------------------------------------------- מגירה
+const docked = () => document.body.classList.contains('tx-demo');
+
 function drawer() {
-  const d = el('aside', 'tx-drawer' + (state.open ? ' on' : ''));
+  const d = el('aside', 'tx-drawer' + (state.open || docked() ? ' on' : '') + (docked() ? ' tx-docked' : ''));
   d.setAttribute('role', 'complementary');
 
   const stageId = state.stage || STAGES.find((s) => !state.project.done.includes(s.id))?.id;
@@ -262,7 +264,10 @@ export function render() {
   const app = document.getElementById('app') || document.body;
   document.querySelectorAll('.tx-band, .tx-pins, .tx-drawer').forEach((n) => n.remove());
   app.prepend(band());
-  document.body.append(pins(), drawer());
+  const dr = drawer();
+  if (docked()) (document.querySelector('.body') || document.body).append(dr);
+  else document.body.append(dr);
+  (document.querySelector('.pane-3d') || document.body).append(pins());
   if (!mounted) {
     document.body.classList.add('tx-on');
     addEventListener('resize', () => render());
@@ -272,5 +277,6 @@ export function render() {
 
 export function mount() {
   setLang('he');
+  if (document.body.classList.contains('tx-demo')) state.open = true;
   render();
 }

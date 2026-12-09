@@ -113,7 +113,8 @@ body.tx-on #app { grid-template-rows: var(--tx-band) 60px 1fr 30px; }
 .tx-open:hover .tx-count { color: #ff8a6a; }
 
 /* ------------------------------------------------- בלוני סימון על המודל */
-.tx-pins { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.pane-3d { position: relative; }
+.tx-pins { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
 .tx-pin {
   position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
   width: 26px; height: 26px; border-radius: 50%;
@@ -203,3 +204,27 @@ html[dir='rtl'] .tx-cr.on { box-shadow: inset -3px 0 0 var(--tx-ink); }
 .tx-who { display: flex; flex-direction: column; line-height: 1.25; }
 .tx-who b { font-size: 12.5px; font-weight: 600; }
 .tx-who span { font-size: 10.5px; color: var(--tx-dim); }
+
+/* במצב TECSOLA הזהות יושבת בפאנל, ולכן המותג של העורך מתחתיו מוסתר */
+body.tx-on .topbar .brand,
+body.tx-on .topbar .src-link { display: none; }
+
+/* ------------------------------------------------- פריסת ההדגמה
+   המודל תופס את כל השטח; בילדר מימין, שיחת הפרויקט משמאל,
+   והפעולות וניהול הפרויקט מעל. (RTL: עמודה 1 היא הימנית) */
+body.tx-demo .body { grid-template-columns: 78px 300px 1fr 380px; }
+body.tx-demo .rail { grid-column: 1; }
+body.tx-demo .side { grid-column: 2; }
+body.tx-demo .stage { grid-column: 3; padding: 0; }
+body.tx-demo .stage .pane { border-radius: 0; border-width: 0 1px; }
+body.tx-demo .tx-drawer.tx-docked {
+  grid-column: 4; position: static; width: auto; transform: none;
+  border-inline-start: 0; border-inline-end: 1px solid var(--tx-rule);
+}
+body.tx-demo .tx-docked .tx-close { display: none; }
+@media (max-width: 1280px) {
+  body.tx-demo .body { grid-template-columns: 70px 1fr 340px; }
+  body.tx-demo .side { display: none; }
+  body.tx-demo .stage { grid-column: 2; }
+  body.tx-demo .tx-drawer.tx-docked { grid-column: 3; }
+}

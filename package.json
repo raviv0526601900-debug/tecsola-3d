@@ -1,2 +1,2 @@
-{ "name": "chatush-3d-editor", "private": true, "type": "module",
+{ "name": "tecsola-3d-editor", "private": true, "type": "module",
   "license": "GPL-3.0", "scripts": { "test": "node --test 'test/**/*.test.mjs'" } }

@@ -1,4 +1,4 @@
-// צ'אטוש תלת־ממד — העורך. מחבר בין התוכנית, התלת־ממד, חלונית המאפיינים, השמירה והייבוא.
+// TECSOLA תלת־ממד — העורך. מחבר בין התוכנית, התלת־ממד, חלונית המאפיינים, השמירה והייבוא.
 import { Plan2D, fmtLen, fmtArea, setUnits } from './plan2d.js';
 import { View3D } from './view3d.js';
 import { CATALOG, CATEGORIES } from './catalog.js';
@@ -512,6 +512,7 @@ function renderScaleBlock(res) {
     pdfState.unit = (m * 100) / (res.bounds.maxX - res.bounds.minX);
     loadPdfPage();
   };
+}
 
 $('#btnDoImport').onclick = async (e) => {
   e.preventDefault();
@@ -602,7 +603,7 @@ setInterval(() => { if (app.dirty && store.user && app.modelId) save(); }, 60000
 function loginDialog() {
   return new Promise((resolve) => {
     const d = document.createElement('dialog'); d.className = 'dlg';
-    d.innerHTML = `<form method="dialog"><h2>כניסה לעורך התלת־ממד</h2><p class="muted">אותו חשבון של צ'אטוש. המודלים נשמרים בסביבת העבודה שלכם.</p>
+    d.innerHTML = `<form method="dialog"><h2>כניסה לעורך התלת־ממד</h2><p class="muted">אותו חשבון של TECSOLA. המודלים נשמרים בסביבת העבודה שלכם.</p>
       ${field('מייל', '<input id="lgEmail" type="email" autocomplete="email" style="direction:ltr">')}
       ${field('סיסמה', '<input id="lgPw" type="password" autocomplete="current-password" style="direction:ltr">')}
       <p id="lgErr" class="danger"></p>
@@ -731,6 +732,14 @@ async function boot() {
     }
     if (EMBED) document.body.classList.add('embedded');
     if (params.get('template')) { loadScene(templateFor(params.get('template'))); return; }
+    // קישור ההדגמה של TECSOLA: מודל בסיסי נטען מיד, בלי חשבון ובלי התחברות
+    if (params.get('tecsola') === '1') {
+      document.body.classList.add('tx-demo');
+      loadScene(templateFor('architect'));
+      $$('.seg [data-view]').find((b) => b.dataset.view === '3d')?.click();
+      setSave('', 'מודל הדגמה');
+      return;
+    }
     const u = window.C3D_PREVIEW ? null : await store.init();
     if (u && store.studio) { await openFromWorkspace(); stats(); return; }
     if (window.C3D_PREVIEW) { loadScene(templateFor('designer')); setSave('', 'תצוגה מקדימה — בלי שמירה'); setTimeout(openTemplates, 600); return; }

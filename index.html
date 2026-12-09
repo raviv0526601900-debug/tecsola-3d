@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>צ'אטוש תלת־ממד — עורך מודלים</title>
+<title>TECSOLA®</title>
 <meta name="description" content="עורך תלת־ממד בעברית לתכנון דירות ובתים: קירות, חדרים, דלתות, חלונות, רהיטים, חשמל ונגרות. ייבוא DWG/DXF בדפדפן.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap">
@@ -22,8 +22,8 @@
   <!-- סרגל עליון -->
   <header class="topbar">
     <div class="brand">
-      <div class="logo">צ</div>
-      <div class="brand-txt"><b>צ'אטוש</b><span>תלת־ממד</span></div>
+      <div class="logo">T</div>
+      <div class="brand-txt"><b>TECSOLA</b><span>תלת־ממד</span></div>
     </div>
     <input id="title" class="title-input" value="מודל חדש" aria-label="שם המודל">
     <div class="tb-group edit-only">
@@ -157,10 +157,12 @@
 <script src="vendor/supabase/supabase.js"></script>
 <script type="module" src="js/main.js"></script>
 <script type="module">
-  // פאנל ניהול הפרויקטים של TECSOLA נטען רק בקישור ההדגמה
+  // פאנל ניהול הפרויקטים של TECSOLA נטען רק בקישור ההדגמה.
+  // ה-import הדינמי עלול להסתיים אחרי אירוע load, ולכן לא נתלים בו.
   if (new URLSearchParams(location.search).get("tecsola") === "1") {
-    const { mount } = await import("./js/pm/panel.js");
-    addEventListener("load", () => setTimeout(mount, 400));
+    import("./js/pm/panel.js")
+      .then(({ mount }) => setTimeout(mount, 500))
+      .catch((e) => console.error("TECSOLA panel failed to load", e));
   }
 </script>
 </body>
