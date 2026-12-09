@@ -1,0 +1,205 @@
+/* TECSOLA — פאנל ניהול פרויקטים מעל הבילדר.
+   שפת העיצוב באה מהוורדמארק: קו דק אחיד, אותיות גדולות עם ריווח, מונוכרום.
+   המקור השני הוא שרטוט ביצוע — קווי שיער, בלוני סימון ממוספרים, חתך קיר. */
+
+:root {
+  --tx-paper: #f2f2f0;
+  --tx-sheet: #fbfbfa;
+  --tx-ink: #14161a;
+  --tx-dim: #7a7e7b;
+  --tx-rule: #c8cac7;
+  --tx-rule-soft: #e4e5e2;
+  --tx-signal: #1b4de4;
+  --tx-flag: #b8300b;
+  --tx-band: 96px;
+  --tx-font: 'IBM Plex Sans', 'IBM Plex Sans Hebrew', system-ui, sans-serif;
+}
+
+/* שורה נוספת מעל הסרגל הקיים של העורך */
+body.tx-on #app { grid-template-rows: var(--tx-band) 60px 1fr 30px; }
+@media (max-width: 900px) { :root { --tx-band: 132px; } }
+
+.tx-band {
+  font-family: var(--tx-font);
+  background: var(--tx-paper);
+  border-bottom: 1px solid var(--tx-rule);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: stretch;
+  gap: 22px;
+  padding-inline: 22px;
+  color: var(--tx-ink);
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------- זהות ופרויקט */
+.tx-id { display: flex; flex-direction: column; justify-content: center; gap: 7px; padding-block: 14px; }
+.tx-mark {
+  font-size: 23px; font-weight: 200; letter-spacing: .34em; text-indent: .34em;
+  line-height: 1; white-space: nowrap;
+}
+.tx-mark sup { font-size: .38em; font-weight: 300; letter-spacing: 0; vertical-align: super; }
+.tx-project { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.tx-code {
+  font-size: 11px; font-weight: 500; letter-spacing: .14em;
+  color: var(--tx-dim); border: 1px solid var(--tx-rule); border-radius: 2px; padding: 2px 6px;
+}
+.tx-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-meta { font-size: 11.5px; color: var(--tx-dim); display: flex; gap: 14px; }
+.tx-meta b { font-weight: 500; color: var(--tx-ink); }
+
+/* ------------------------------------------------- רצועת השלבים כחתך קיר */
+.tx-stages { display: flex; align-items: stretch; min-width: 0; border-inline: 1px solid var(--tx-rule-soft); }
+.tx-stage {
+  flex: 1 1 0; min-width: 0; position: relative; background: transparent; border: 0;
+  border-inline-end: 1px solid var(--tx-rule-soft);
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
+  padding: 15px 10px 12px; text-align: start; color: var(--tx-dim);
+  font-family: inherit; font-size: 11px; line-height: 1.3; hyphens: auto;
+}
+.tx-stage:last-child { border-inline-end: 0; }
+.tx-stage:hover { background: var(--tx-sheet); color: var(--tx-ink); }
+.tx-stage:focus-visible { outline: 2px solid var(--tx-signal); outline-offset: -2px; }
+
+/* הגוף של הבאיה — שכבת החתך. מושלם = האצ' 45°, נוכחי = מילוי אות, עתידי = ריק */
+.tx-stage::before {
+  content: ''; display: block; height: 15px; border: 1px solid var(--tx-rule);
+  border-radius: 1px; margin-bottom: auto;
+}
+.tx-stage[data-s='done']::before {
+  border-color: var(--tx-ink);
+  background: repeating-linear-gradient(45deg, var(--tx-ink) 0 1px, transparent 1px 5px);
+}
+.tx-stage[data-s='current']::before { border-color: var(--tx-signal); background: var(--tx-signal); }
+.tx-stage[data-s='current'] { color: var(--tx-ink); font-weight: 600; }
+.tx-stage[data-s='blocked']::before {
+  border-color: var(--tx-flag);
+  background: repeating-linear-gradient(45deg, var(--tx-flag) 0 1px, transparent 1px 5px);
+}
+.tx-stage[data-s='blocked'] { color: var(--tx-flag); font-weight: 600; }
+.tx-stage .tx-loc { font-size: 9.5px; letter-spacing: .1em; color: var(--tx-dim); font-weight: 400; }
+
+/* -------------------------------------------------------- צוות ושפות */
+.tx-right { display: flex; align-items: center; gap: 18px; padding-block: 14px; }
+.tx-team { display: flex; align-items: center; gap: 14px; }
+.tx-group { display: flex; flex-direction: column; gap: 5px; }
+.tx-group > span { font-size: 9.5px; letter-spacing: .1em; color: var(--tx-dim); }
+.tx-faces { display: flex; }
+.tx-face {
+  width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--tx-rule);
+  background: var(--tx-sheet); display: grid; place-items: center;
+  font-size: 10.5px; font-weight: 500; margin-inline-start: -7px; cursor: default;
+}
+.tx-face:first-child { margin-inline-start: 0; }
+.tx-face[data-role='pm'] { border-color: var(--tx-ink); }
+
+.tx-langs { display: flex; border: 1px solid var(--tx-rule); border-radius: 2px; overflow: hidden; }
+.tx-langs button {
+  border: 0; background: transparent; font-family: inherit; font-size: 11px; font-weight: 500;
+  letter-spacing: .08em; padding: 6px 9px; color: var(--tx-dim);
+  border-inline-end: 1px solid var(--tx-rule-soft);
+}
+.tx-langs button:last-child { border-inline-end: 0; }
+.tx-langs button[aria-pressed='true'] { background: var(--tx-ink); color: var(--tx-paper); }
+.tx-langs button:focus-visible { outline: 2px solid var(--tx-signal); outline-offset: -2px; }
+
+.tx-open {
+  border: 1px solid var(--tx-ink); background: transparent; color: var(--tx-ink);
+  font-family: inherit; font-size: 12px; font-weight: 500; letter-spacing: .04em;
+  padding: 8px 14px; border-radius: 2px; white-space: nowrap;
+}
+.tx-open:hover { background: var(--tx-ink); color: var(--tx-paper); }
+.tx-open .tx-count { font-variant-numeric: tabular-nums; color: var(--tx-flag); font-weight: 600; }
+.tx-open:hover .tx-count { color: #ff8a6a; }
+
+/* ------------------------------------------------- בלוני סימון על המודל */
+.tx-pins { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.tx-pin {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--tx-sheet); border: 1px solid var(--tx-ink);
+  font-family: var(--tx-font); font-size: 12px; font-weight: 500;
+  font-variant-numeric: tabular-nums; color: var(--tx-ink);
+  display: grid; place-items: center; cursor: pointer;
+}
+.tx-pin[data-blocking='1'] { border-color: var(--tx-flag); color: var(--tx-flag); }
+.tx-pin[data-state='approved'] { border-color: var(--tx-rule); color: var(--tx-dim); }
+.tx-pin.on { background: var(--tx-ink); color: var(--tx-paper); border-color: var(--tx-ink); }
+.tx-pin[data-blocking='1'].on { background: var(--tx-flag); border-color: var(--tx-flag); color: #fff; }
+
+/* ------------------------------------------------------------ מגירה */
+.tx-drawer {
+  position: fixed; inset-block: 0; inset-inline-end: 0; width: min(420px, 92vw);
+  background: var(--tx-sheet); border-inline-start: 1px solid var(--tx-rule);
+  font-family: var(--tx-font); color: var(--tx-ink); z-index: 60;
+  display: flex; flex-direction: column;
+  transform: translateX(var(--tx-slide, 100%));
+  transition: transform .22s cubic-bezier(.3, .7, .3, 1);
+}
+html[dir='rtl'] .tx-drawer { --tx-slide: -100%; }
+.tx-drawer.on { transform: translateX(0); }
+@media (prefers-reduced-motion: reduce) { .tx-drawer { transition: none; } }
+
+.tx-dhead { padding: 18px 20px 14px; border-bottom: 1px solid var(--tx-rule); }
+.tx-dhead h2 { margin: 0 0 3px; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
+.tx-dhead p { margin: 0; font-size: 11.5px; color: var(--tx-dim); }
+.tx-close {
+  position: absolute; inset-block-start: 14px; inset-inline-end: 16px;
+  border: 0; background: transparent; font-size: 20px; line-height: 1; color: var(--tx-dim); padding: 4px;
+}
+.tx-close:hover { color: var(--tx-ink); }
+
+.tx-list { overflow: auto; padding: 6px 0 20px; flex: 1; }
+.tx-cr { padding: 14px 20px; border-bottom: 1px solid var(--tx-rule-soft); display: grid; gap: 7px; cursor: pointer; }
+.tx-cr:hover { background: var(--tx-paper); }
+.tx-cr.on { background: var(--tx-paper); box-shadow: inset 3px 0 0 var(--tx-ink); }
+html[dir='rtl'] .tx-cr.on { box-shadow: inset -3px 0 0 var(--tx-ink); }
+.tx-cr-top { display: flex; align-items: center; gap: 9px; }
+.tx-n {
+  width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--tx-ink);
+  display: grid; place-items: center; font-size: 10.5px; font-variant-numeric: tabular-nums; flex: none;
+}
+.tx-cr[data-blocking='1'] .tx-n { border-color: var(--tx-flag); color: var(--tx-flag); }
+.tx-state { font-size: 10.5px; letter-spacing: .06em; color: var(--tx-dim); border: 1px solid var(--tx-rule); border-radius: 2px; padding: 1px 6px; }
+.tx-state[data-v='approved'] { color: #1f6b3a; border-color: #b7d3c1; }
+.tx-state[data-v='rejected'] { color: var(--tx-flag); border-color: #e2bdb2; }
+.tx-state[data-v='inProgress'] { color: var(--tx-signal); border-color: #b9c7f5; }
+.tx-cr h3 { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.tx-cr p { margin: 0; font-size: 12px; line-height: 1.55; color: #40454a; max-width: 62ch; }
+.tx-cr-foot { display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--tx-dim); }
+.tx-block { color: var(--tx-flag); }
+.tx-acts { display: flex; gap: 6px; padding-top: 3px; }
+.tx-acts button {
+  font-family: inherit; font-size: 11.5px; font-weight: 500; padding: 5px 10px;
+  border: 1px solid var(--tx-rule); background: var(--tx-sheet); border-radius: 2px; color: var(--tx-ink);
+}
+.tx-acts button:hover { border-color: var(--tx-ink); }
+.tx-acts button.go { background: var(--tx-ink); color: var(--tx-paper); border-color: var(--tx-ink); }
+.tx-acts button.no:hover { border-color: var(--tx-flag); color: var(--tx-flag); }
+
+.tx-empty { padding: 26px 20px; font-size: 12.5px; color: var(--tx-dim); line-height: 1.6; }
+
+/* קטלוג */
+.tx-cat { border-top: 1px solid var(--tx-rule); padding: 14px 20px 18px; background: var(--tx-paper); }
+.tx-cat h3 { margin: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.tx-assumed { margin: 0 0 10px; font-size: 11px; color: var(--tx-flag); line-height: 1.45; }
+.tx-bom { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tx-bom th { text-align: start; font-weight: 500; color: var(--tx-dim); padding: 3px 0; border-bottom: 1px solid var(--tx-rule); }
+.tx-bom td { padding: 4px 0; border-bottom: 1px solid var(--tx-rule-soft); }
+.tx-bom td:not(:first-child), .tx-bom th:not(:first-child) { text-align: end; }
+.tx-bom td:first-child, .tx-code, .tx-name { direction: ltr; unicode-bidi: isolate; }
+
+/* תרגום הודעות בין אנשי המקצוע */
+.tx-tr { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--tx-dim); }
+.tx-tr button {
+  font-family: inherit; font-size: 11px; font-weight: 500; color: var(--tx-signal);
+  background: transparent; border: 0; border-bottom: 1px solid currentColor; padding: 0 0 1px;
+  margin-inline-start: auto;
+}
+.tx-tr button:hover { color: var(--tx-ink); }
+
+/* המשתמש המחובר */
+.tx-you { display: flex; align-items: center; gap: 9px; padding-inline-start: 16px; border-inline-start: 1px solid var(--tx-rule); }
+.tx-who { display: flex; flex-direction: column; line-height: 1.25; }
+.tx-who b { font-size: 12.5px; font-weight: 600; }
+.tx-who span { font-size: 10.5px; color: var(--tx-dim); }
